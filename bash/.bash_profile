@@ -22,7 +22,7 @@ if [[ -d $HOME/.bash_it ]]; then
     export IRC_CLIENT='irssi'
     export TODO="t"
     export SCM_CHECK=true
-    export SHORT_HOSTNAME=$(hostname -s)
+    export SHORT_HOSTNAME=${HOSTNAME%%.*}
     source $BASH_IT/bash_it.sh
 fi
 
@@ -113,6 +113,7 @@ unset -f _cache_completion
 
 complete -o default -F __start_kubectl k
 complete -C /usr/bin/terraform terraform
+complete -C /usr/bin/terraform tf
 
 # macOS — Homebrew git completion
 if command -v brew 1>/dev/null 2>&1; then

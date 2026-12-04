@@ -5,7 +5,7 @@
 # =============================================================================
 
 # colour output: GNU/uutils ls uses --color; macOS/BSD ls uses -G
-if [ "$(uname -s)" = "Linux" ]; then
+if [[ "$OSTYPE" == linux* ]]; then
   alias ls='ls -alF --color=auto'
 else
   alias ls='ls -alFG'
@@ -17,8 +17,28 @@ alias grep='grep --color=auto'
 alias cleands="find . -type f -name '*.DS_Store' -ls -delete"
 alias cleandir="find ./ -type f -name '* [0-9]*' -ls -delete"
 
+# Carried over from bash-it general.aliases (disabled for startup speed)
+alias sl=ls
+alias la='ls -AF'
+alias ll='ls -al'
+alias l='ls -a'
+alias l1='ls -1'
+alias lf='ls -F'
+alias c='clear'
+alias cls='clear'
+alias q='exit'
+alias h='history'
+alias py='python'
+alias ipy='ipython'
+alias rb='ruby'
+alias md='mkdir -p'
+alias rd='rmdir'
+alias edit='${EDITOR:-${ALTERNATE_EDITOR:-nano}}'
+alias pager='${PAGER:=less}'
+alias tree="find . -print | sed -e 's;[^/]*/;|____;g;s;____|; |;g'"
+
 # Clipboard — use Wayland on Linux
-if [ "$(uname -s)" = "Linux" ]; then
+if [[ "$OSTYPE" == linux* ]]; then
   alias pbcopy='wl-copy'
   alias pbpaste='wl-paste'
 fi
