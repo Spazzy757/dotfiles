@@ -39,20 +39,21 @@ KUBE_BINARY=${KUBE_BINARY_LOCATION:='/usr/local/bin/kubectl'}
 KUBE_SYMBOL="" 
 
 function _git_upstream_remote_logo {
-    [[ "$(_git-upstream)" == "" ]] && SCM_GIT_CHAR="$SCM_GIT_CHAR_DEFAULT"
+    SCM_GIT_CHAR="$SCM_GIT_CHAR_DEFAULT"
+    _bash-it-find-in-ancestor '.git' > /dev/null || return
 
-    local remote remote_domain
-    remote=$(_git-upstream-remote)
-    remote_domain=$(git config --get remote."$remote".url | awk -F'[@:.]' '{print $2}')
+    local upstream url domain
+    upstream=$(git rev-parse --abbrev-ref '@{upstream}' 2> /dev/null) || return
+    url=$(git config --get remote."${upstream%%/*}".url)
+    IFS='@:.' read -r _ domain _ <<< "$url"
 
     # remove // suffix for https:// url
-    remote_domain=${remote_domain//\//}
+    domain=${domain//\//}
 
-    case $remote_domain in
+    case $domain in
         github ) SCM_GIT_CHAR="$SCM_GIT_CHAR_GITHUB";;
         gitlab ) SCM_GIT_CHAR="$SCM_GIT_CHAR_GITLAB";;
         bitbucket ) SCM_GIT_CHAR="$SCM_GIT_CHAR_BITBUCKET";;
-        * ) SCM_GIT_CHAR="$SCM_GIT_CHAR_DEFAULT";;
     esac
 }
 
@@ -75,21 +76,25 @@ function _binary_check {
 }
 
 function _kube_info {
-    # Check kubectl is working
-    if _binary_check "${KUBE_BINARY}"; then
-        # Get the Current Kubernetes Context
-        # supress error if no current context
-        kube_context=$(kubectl config current-context 2> /dev/null)
-        if [ "${kube_context}" ]; then
-            kube_info="${KUBE_SYMBOL}${red}${kube_context}"
-        fi
-        # Get the current namespace if set
-        # supress error if no current namespace
-        kube_namespace="$(kubectl config view --minify --output 'jsonpath={..namespace}' 2> /dev/null)"
-        if [ "${kube_namespace}" ]; then
-            kube_info="${kube_info}:${yellow}${kube_namespace}${purple}"
+    kube_info=
+    _binary_check "${KUBE_BINARY}" || return
+    # re-query kubectl only when a kubeconfig file changed
+    local -a files
+    IFS=: read -ra files <<< "${KUBECONFIG:-$HOME/.kube/config}"
+    local key="${KUBECONFIG} $(stat -c %Y "${files[@]}" 2> /dev/null)"
+    if [[ "$key" != "$_KUBE_KEY" ]]; then
+        _KUBE_KEY=$key
+        _KUBE_INFO=
+        local out ctx ns
+        out=$(kubectl config view --minify --output 'jsonpath={.current-context} {..namespace}' 2> /dev/null)
+        ctx=${out%% *}
+        ns=${out#* }
+        if [[ -n "$ctx" ]]; then
+            _KUBE_INFO="${KUBE_SYMBOL}${red}${ctx}"
+            [[ -n "$ns" ]] && _KUBE_INFO="${_KUBE_INFO}:${yellow}${ns}${purple}"
         fi
     fi
+    kube_info=$_KUBE_INFO
 }
 
 # get Current Disk Space
@@ -152,10 +157,8 @@ function _prompt {
     _git_upstream_remote_logo
     __check_path_length work_dir
 
-    history -a
-
     # Detect root shell
-    if [ "$(whoami)" = root ]; then
+    if [ "$EUID" -eq 0 ]; then
         dir_color=$red
     fi
 
